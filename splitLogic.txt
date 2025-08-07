@@ -1,0 +1,56 @@
+// Split logic
+
+  // 1. Prepare split map
+  
+  const balanceMap: Record<string, number> = {}; // email => balance adjustment
+
+  // Equal Split Logic:-
+
+  if (splitType === 'equal') {
+    const share = amount / numberOfMembers;
+
+    for (const member of members) {
+      if (member.email === paidBy) {
+        // Payer’s share is deducted from what they paid
+        balanceMap[member.email] = (balanceMap[member.email] || 0) + (amount - share);
+      } else {
+        balanceMap[member.email] = (balanceMap[member.email] || 0) - share;
+      }
+    }
+
+  } 
+     // Custom Split Logic:-
+    
+    else if (splitType === 'custom') {
+    let totalSplit = 0;
+
+    for (const { email, amount: share } of customSplits) {
+      totalSplit += share;
+      if (email === paidBy) {
+        balanceMap[email] = (balanceMap[email] || 0) + (amount - share);
+      } else {
+        balanceMap[email] = (balanceMap[email] || 0) - share;
+      }
+    }
+
+    if (totalSplit !== amount) {
+      throw new BadRequestException('Custom splits do not sum up to total amount');
+    }
+  }
+
+
+  // -----------------------
+  // 2. Update balances
+  // -----------------------
+  for (const member of members) {
+    const adjustment = balanceMap[member.email] || 0;
+    member.balanceAmount += adjustment;
+  }
+
+  await group.save();
+
+  return {
+    message: 'Expense added and balances updated successfully',
+    group,
+  };
+}
